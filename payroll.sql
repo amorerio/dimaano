@@ -11,6 +11,9 @@ SET SQL_MODE = "NO_AUTO_VALUE_ON_ZERO";
 START TRANSACTION;
 SET time_zone = "+00:00";
 
+CREATE DATABASE IF NOT EXISTS `payroll` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
+USE `payroll`;
+
 
 /*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;
 /*!40101 SET @OLD_CHARACTER_SET_RESULTS=@@CHARACTER_SET_RESULTS */;
@@ -84,9 +87,9 @@ CREATE TABLE `employees` (
 --
 
 INSERT INTO `employees` (`id`, `photo`, `emp_no`, `portal_password`, `lname`, `fname`, `mname`, `gender`, `email`, `civil_status`, `nationality`, `religion`, `bdate`, `perm_address`, `pres_address`, `contact`, `sss`, `philhealth`, `pagibig`, `atm`, `tin`, `dept_id`, `pos_id`, `monthly_pay`, `daily_pay`, `hourly_pay`, `start_date`, `end_date`) VALUES
-(2, '1788339141_ara.jpg', '24-00331', 'aramae', 'FLORES', 'ARAMAE', 'ARANTE', 'Female', 'aramae@gmail.com', 'STUDENT', 'ITALIAN', 'CATHOLIC', '2003-01-14', 'LIPA CITY', 'LIPA CITY', '09776892418', '123', '1234567', '76543', '0982639', '1234', 0, 0, 0.00, 0.00, 0.00, '0000-00-00', '0000-00-00'),
-(3, '1788340939_ryan.webp', '24-00334', 'ryan123', 'VIDAL', 'RYAN', 'FRANSISCO', 'Male', 'ryan@gmail.com', 'STUDENT', 'INDIAN', 'CATHOLIC', '2006-12-12', 'LIPA CITY', 'LIPA CITY', '09776892418', '1234', '1234', '12345', '98765432', '4567', 5, 4, 4567.00, 207.59, 25.95, '2025-12-12', '2027-12-12'),
-(5, '1788342030_daniah.jpg', '24-00336', 'daniah123', 'DIMAANO', 'DANIAH', 'LLANES', 'Female', 'daniahdii27@gmail.com', 'STUDENT', 'FILIPINO', 'CATHOLIC', '2005-09-27', 'PADRE GARCIA', 'PADRE GARCIA', '09776892418', '1234', '1234', '123456', '4567', '34', 5, 3, 8765.00, 398.41, 49.80, '2025-12-12', '2026-12-12');
+(2, '1788339141_ara.jpg', '24-00331', '$2y$10$b43gB4HE2wwNkUzN5f8yw.fBdlklM/XB/emrKULte/HWQzSsJRNOG', 'FLORES', 'ARAMAE', 'ARANTE', 'Female', 'aramae@gmail.com', 'STUDENT', 'ITALIAN', 'CATHOLIC', '2003-01-14', 'LIPA CITY', 'LIPA CITY', '09776892418', '123', '1234567', '76543', '0982639', '1234', 5, 3, 5000.00, 227.27, 28.41, '2025-01-01', '2027-01-01'),
+(3, '1788340939_ryan.webp', '24-00334', '$2y$10$qF2./NVsFA8WI9JtszV2.O1x8vUFBXzxy2H2Yb62oVIXZX918DhI2', 'VIDAL', 'RYAN', 'FRANSISCO', 'Male', 'ryan@gmail.com', 'STUDENT', 'INDIAN', 'CATHOLIC', '2006-12-12', 'LIPA CITY', 'LIPA CITY', '09776892418', '1234', '1234', '12345', '98765432', '4567', 5, 4, 4567.00, 207.59, 25.95, '2025-12-12', '2027-12-12'),
+(5, '1788342030_daniah.jpg', '24-00336', '$2y$10$ub2FnAuhyAcpkftCw40Iu.tVOO1EbsFxpeJTSzfu3m8A7Iwg2WIES', 'DIMAANO', 'DANIAH', 'LLANES', 'Female', 'daniahdii27@gmail.com', 'STUDENT', 'FILIPINO', 'CATHOLIC', '2005-09-27', 'PADRE GARCIA', 'PADRE GARCIA', '09776892418', '1234', '1234', '123456', '4567', '34', 5, 3, 8765.00, 398.41, 49.80, '2025-12-12', '2026-12-12');
 
 -- --------------------------------------------------------
 
@@ -185,7 +188,7 @@ CREATE TABLE `users` (
 --
 
 INSERT INTO `users` (`id`, `username`, `password`) VALUES
-(1, 'admin', 'admin123');
+(1, 'admin', '$2y$10$lszH1nZ2xDj5mgN3db9iK.YkiCOxarLmkX4Om0kjr4Tu.M8o8Tjvm');
 
 --
 -- Indexes for dumped tables

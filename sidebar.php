@@ -13,9 +13,9 @@
         <h2 style="color: #FFCC00; margin: 0; font-size: 18px;">LCC ADMIN</h2>
     </div>
     <ul class="sidebar-menu">
-        <li><a href="dashboard.php">DASHBOARD</a></li>
-        <li><a href="dep_pos.php">DEPARTMENT & POSITION</a></li>
-        <li><a href="employees.php">EMPLOYEE MANAGEMENT</a></li>
+        <li><a href="dashboard.php" class="<?php echo $__cur === 'dashboard.php' ? 'current' : ''; ?>">DASHBOARD</a></li>
+        <li><a href="dep_pos.php" class="<?php echo in_array($__cur, ['dep_pos.php', 'manage_dep_pos.php']) ? 'current' : ''; ?>">DEPARTMENT & POSITION</a></li>
+        <li><a href="employees.php" class="<?php echo in_array($__cur, ['employees.php', 'manage_employees.php', 'fetch_employee.php']) ? 'current' : ''; ?>">EMPLOYEE MANAGEMENT</a></li>
         <li>
             <details <?php echo in_array($__cur, ['loan.php','loan_type.php']) ? 'open' : ''; ?>>
                 <summary>LOANS</summary>
@@ -31,6 +31,15 @@
                 <a href="inc_dec.php" class="<?php echo $__cur === 'inc_dec.php' ? 'current' : ''; ?>">Other Income & Deduction</a>
             </details>
         </li>
-        <li><a href="#">REPORTS</a></li>
+        <li>
+            <details <?php echo in_array($__cur, ['reports.php','report_payroll.php','report_payslip.php','report_loans.php','report_attendance.php']) ? 'open' : ''; ?>>
+                <summary>REPORTS</summary>
+                <a href="reports.php" class="<?php echo $__cur === 'reports.php' ? 'current' : ''; ?>">Analytics Dashboard</a>
+                <a href="report_payroll.php" class="<?php echo $__cur === 'report_payroll.php' ? 'current' : ''; ?>">Payroll Register</a>
+                <a href="report_payslip.php" class="<?php echo $__cur === 'report_payslip.php' ? 'current' : ''; ?>">Payslips</a>
+                <a href="report_loans.php" class="<?php echo $__cur === 'report_loans.php' ? 'current' : ''; ?>">Loan Report</a>
+                <a href="report_attendance.php" class="<?php echo $__cur === 'report_attendance.php' ? 'current' : ''; ?>">Attendance Summary</a>
+            </details>
+        </li>
     </ul>
 </div>

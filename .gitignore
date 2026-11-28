@@ -1,0 +1,11 @@
+# Uploaded photos are runtime data, not source. Keep the shipped defaults/seeds.
+/images/*
+!/images/default.png
+!/images/1788339141_ara.jpg
+!/images/1788340939_ryan.webp
+!/images/1788342030_daniah.jpg
+
+# Local tooling / OS noise
+.DS_Store
+Thumbs.db
+*.log

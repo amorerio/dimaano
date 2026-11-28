@@ -97,7 +97,16 @@ body {
     align-items: center;
     justify-content: center;
     border-radius: 8px;
+    cursor: pointer;
+    transition: background .2s, transform .2s;
 }
+.nav-icon-link:hover { background: #FFCC00; transform: translateY(-1px); }
+.nav-icon-link.active { background: #FFCC00; box-shadow: 0 0 0 2px #003366 inset; }
+
+.profile-row { display: flex; justify-content: space-between; gap: 20px; padding: 12px 0; border-bottom: 1px solid #eee; font-size: 14px; }
+.profile-row:last-child { border-bottom: none; }
+.profile-form .fld { margin-bottom: 14px; }
+.profile-form label { display: block; font-size: 13px; margin-bottom: 5px; color: #475569; }
 
 .container { padding: 25px; }
 
@@ -152,27 +161,34 @@ table th { background: #f8fafc; color: #475569; font-size: 12px; }
     align-items: center;
 }
 
-/* Update these sections in your style.css */
-
-.modal {
-    display: none;
-    position: fixed;
-    z-index: 9999;
-    left: 0; top: 0; width: 100%; height: 100%;
-    background: rgba(0,0,0,0.7);
-    justify-content: center;
-    align-items: center;
-}
+.page-link.disabled { opacity: .45; pointer-events: none; }
 
 .modal-content {
     background: white;
     padding: 30px;
     border-radius: 12px;
-    width: 350px; /* Reduced size for Department and Position modals */
+    width: min(90vw, 350px); /* Compact default for Department/Position modals */
+    max-height: 90vh;
+    overflow-y: auto;
+    box-sizing: border-box;
     border-top: 8px solid #FFCC00;
     position: relative; /* Needed for the absolute position of the X button */
     box-shadow: 0 10px 25px rgba(0,0,0,0.2);
 }
+
+/* Wider modal for tables with several columns (e.g. Employee Records) */
+.modal-content.wide { width: min(94vw, 760px); }
+
+#eT { table-layout: fixed; font-size: 13px; }
+#eT th, #eT td { padding: 8px 10px; font-size: 13px; word-break: break-word; vertical-align: middle; }
+#eT th:nth-child(1), #eT td:nth-child(1) { width: 64px; text-align: center; }
+#eT th:nth-child(2), #eT td:nth-child(2) { width: 22%; }
+#eT th:nth-child(3), #eT td:nth-child(3) { width: 28%; }
+#eT th:nth-child(4), #eT td:nth-child(4) { width: 20%; }
+#eT tbody tr:hover { background: #fff8e1; }
+#eT img { display: block; margin: 0 auto; }
+.records-wrap { overflow-x: auto; }
+.records-wrap input[type="text"] { margin-bottom: 12px; }
 
 /* The Close (X) Button */
 .close-btn {

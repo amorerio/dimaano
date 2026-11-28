@@ -1,41 +1,53 @@
 <?php
-include('db.php');
+require_once __DIR__ . '/helpers.php';
+require_login();
 
-if (isset($_POST['add_dept'])) {
-    $name = mysqli_real_escape_string($conn, $_POST['dept_name']);
-    mysqli_query($conn, "INSERT INTO departments (name) VALUES ('$name')");
-    header("Location: dep_pos.php");
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_check();
+    $action = (string)($_POST['action'] ?? '');
+    $name   = trim((string)($_POST['dept_name'] ?? $_POST['pos_name'] ?? ''));
+    $id     = parse_int_range($_POST['id'] ?? '', 1, 2147483647);
+
+    try {
+        if ($action === 'add_dept' || $action === 'add_pos') {
+            if ($name === '' || mb_strlen($name) > 100) {
+                flash('err', 'Name is required (maximum 100 characters).');
+            } else {
+                $table = $action === 'add_dept' ? 'departments' : 'positions';
+                db_exec($conn, "INSERT INTO $table (name) VALUES (?)", 's', [$name]);
+                flash('ok', 'Saved.');
+            }
+        } elseif ($action === 'edit_dept' || $action === 'edit_pos') {
+            if ($id === null || $name === '' || mb_strlen($name) > 100) {
+                flash('err', 'Invalid request.');
+            } else {
+                $table = $action === 'edit_dept' ? 'departments' : 'positions';
+                db_exec($conn, "UPDATE $table SET name = ? WHERE id = ?", 'si', [$name, $id]);
+                flash('ok', 'Updated.');
+            }
+        } elseif ($action === 'delete_dept' || $action === 'delete_pos') {
+            if ($id === null) {
+                flash('err', 'Invalid request.');
+            } else {
+                $col = $action === 'delete_dept' ? 'dept_id' : 'pos_id';
+                $used = (int)db_all($conn, "SELECT COUNT(*) c FROM employees WHERE $col = ?", 'i', [$id])[0]['c'];
+                if ($used > 0) {
+                    flash('err', 'Cannot delete: this record is still assigned to ' . $used . ' employee(s).');
+                } else {
+                    $table = $action === 'delete_dept' ? 'departments' : 'positions';
+                    db_exec($conn, "DELETE FROM $table WHERE id = ?", 'i', [$id]);
+                    flash('ok', 'Deleted.');
+                }
+            }
+        } else {
+            flash('err', 'Invalid request.');
+        }
+    } catch (mysqli_sql_exception $e) {
+        error_log('[payroll] ' . $e->getMessage());
+        flash('err', 'Database error. Please try again.');
+    }
+    redirect('dep_pos.php');
 }
 
-if (isset($_POST['edit_dept'])) {
-    $id = $_POST['dept_id'];
-    $name = mysqli_real_escape_string($conn, $_POST['dept_name']);
-    mysqli_query($conn, "UPDATE departments SET name='$name' WHERE id='$id'");
-    header("Location: dep_pos.php");
-}
-
-if (isset($_GET['del_dept'])) {
-    $id = $_GET['del_dept'];
-    mysqli_query($conn, "DELETE FROM departments WHERE id='$id'");
-    header("Location: dep_pos.php");
-}
-
-if (isset($_POST['add_pos'])) {
-    $name = mysqli_real_escape_string($conn, $_POST['pos_name']);
-    mysqli_query($conn, "INSERT INTO positions (name) VALUES ('$name')");
-    header("Location: dep_pos.php");
-}
-
-if (isset($_POST['edit_pos'])) {
-    $id = $_POST['pos_id'];
-    $name = mysqli_real_escape_string($conn, $_POST['pos_name']);
-    mysqli_query($conn, "UPDATE positions SET name='$name' WHERE id='$id'");
-    header("Location: dep_pos.php");
-}
-
-if (isset($_GET['del_pos'])) {
-    $id = $_GET['del_pos'];
-    mysqli_query($conn, "DELETE FROM positions WHERE id='$id'");
-    header("Location: dep_pos.php");
-}
-?>
+flash('err', 'Invalid request.');
+redirect('dep_pos.php');

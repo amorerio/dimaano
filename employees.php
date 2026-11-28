@@ -1,28 +1,32 @@
 <?php
-session_start();
-include('db.php');
-if (!isset($_SESSION['admin'])) { header("Location: index.php"); }
-$deps = mysqli_query($conn, "SELECT * FROM departments");
-$pos_list = mysqli_query($conn, "SELECT * FROM positions");
-$all_emps = mysqli_query($conn, "SELECT e.*, d.name as dept, p.name as pos FROM employees e LEFT JOIN departments d ON e.dept_id = d.id LEFT JOIN positions p ON e.pos_id = p.id");
+require_once __DIR__ . '/helpers.php';
+require_login();
+
+$deps     = db_all($conn, "SELECT id, name FROM departments ORDER BY name");
+$pos_list = db_all($conn, "SELECT id, name FROM positions ORDER BY name");
+$all_emps = db_all($conn,
+    "SELECT e.id, e.photo, e.emp_no, e.lname, e.fname, d.name AS dept, p.name AS pos
+       FROM employees e
+       LEFT JOIN departments d ON e.dept_id = d.id
+       LEFT JOIN positions p ON e.pos_id = p.id
+      ORDER BY e.lname, e.fname");
 ?>
 <!DOCTYPE html>
 <html>
 <head>
+    <meta charset="UTF-8">
     <title>Employee Management</title>
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
-    <?php include('sidebar.php'); ?>
+    <?php include __DIR__ . '/sidebar.php'; ?>
     <div class="main-content">
         <div class="top-bar">
             <strong>EMPLOYEE MANAGEMENT</strong>
-            <div class="nav-icons">
-                <a href="#" class="nav-icon-link">👤</a>
-                <a href="logout.php" class="nav-icon-link" style="color:red;">🚪</a>
-            </div>
+            <?php nav_icons(); ?>
         </div>
         <div class="container">
+            <?php flash_show(); ?>
             <h2 style="text-align:center; color:#003366;">EMPLOYEE INFORMATION</h2>
             <div class="toolbar no-print">
                 <button class="tool-btn" onclick="resetForm()">➕ New</button>
@@ -39,17 +43,20 @@ $all_emps = mysqli_query($conn, "SELECT e.*, d.name as dept, p.name as pos FROM 
                     <button class="tab-btn" onclick="openT(event, 'pos')">POSITION</button>
                 </div>
                 <form id="empForm" action="manage_employees.php" method="POST" enctype="multipart/form-data">
+                    <?php echo csrf_field(); ?>
                     <input type="hidden" id="empId" name="emp_id" value="">
+                    <input type="hidden" id="subRecords" name="subrecords" value="[]">
                     <div id="p" class="tab-content active">
                         <div class="personal-container">
                             <div class="profile-pic-area">
-                                <img src="images/default.png" id="imgP" class="profile-circle">
-                                <input type="file" name="photo" id="phi" onchange="prev(this)" style="display:none;">
+                                <img src="images/default.png" id="imgP" class="profile-circle" alt="Photo">
+                                <input type="file" name="photo" id="phi" accept=".jpg,.jpeg,.png,.gif,.webp,image/jpeg,image/png,image/gif,image/webp" onchange="prev(this)" style="display:none;">
                                 <button type="button" class="btn-yellow" onclick="document.getElementById('phi').click()">UPLOAD</button>
+                                <small style="display:block;color:#777">JPG, PNG, GIF or WEBP (max 2 MB)</small>
                             </div>
                             <div class="form-grid" style="flex:1;">
                                 <div><label>Emp No.</label><input type="text" name="emp_no" required></div>
-                                <div><label>Password</label><input type="password" name="pass" required></div>
+                                <div><label>Password</label><input type="password" name="pass" id="pass" autocomplete="new-password"><small id="passHint" style="color:#777">Required for a new employee. Leave blank to keep the current password.</small></div>
                                 <div><label>Last Name</label><input type="text" name="lname" required></div>
                                 <div><label>First Name</label><input type="text" name="fname" required></div>
                                 <div><label>Middle Name</label><input type="text" name="mname"></div>
@@ -74,311 +81,225 @@ $all_emps = mysqli_query($conn, "SELECT e.*, d.name as dept, p.name as pos FROM 
                     </div>
                     <div id="em" class="tab-content">
                         <div class="form-grid">
-                            <div><label>Name</label><input type="text" id="en"></div>
-                            <div><label>Rel.</label><input type="text" id="er"></div>
-                            <div><label>Addr.</label><input type="text" id="ea"></div>
-                            <div><label>Cont.</label><input type="text" id="ec"></div>
+                            <div><label>Name</label><input type="text" id="en" maxlength="100"></div>
+                            <div><label>Rel.</label><input type="text" id="er" maxlength="50"></div>
+                            <div><label>Addr.</label><input type="text" id="ea" maxlength="255"></div>
+                            <div><label>Cont.</label><input type="text" id="ec" maxlength="20"></div>
                             <button type="button" class="btn-yellow" onclick="addB('eB','emergency',['en','er','ea','ec'])">Add</button>
                         </div>
                         <div class="data-box" id="eB"></div>
                     </div>
                     <div id="d" class="tab-content">
                         <div class="form-grid">
-                            <div><label>Name</label><input type="text" id="dn"></div>
+                            <div><label>Name</label><input type="text" id="dn" maxlength="100"></div>
                             <div><label>B-Date</label><input type="date" id="db"></div>
-                            <div><label>Rel.</label><input type="text" id="dr"></div>
+                            <div><label>Rel.</label><input type="text" id="dr" maxlength="50"></div>
                             <button type="button" class="btn-yellow" onclick="addB('dB','dependent',['dn','db','dr'])">Add</button>
                         </div>
                         <div class="data-box" id="dB"></div>
                     </div>
                     <div id="ed" class="tab-content">
                         <div class="form-grid">
-                            <div><label>School</label><input type="text" id="sn"></div>
-                            <div><label>Addr.</label><input type="text" id="sa"></div>
-                            <div><label>S.Y.</label><input type="text" id="sy"></div>
-                            <div><label>Level</label><select id="sl"><option>Primary</option><option>Secondary</option></select></div>
+                            <div><label>School</label><input type="text" id="sn" maxlength="150"></div>
+                            <div><label>Addr.</label><input type="text" id="sa" maxlength="255"></div>
+                            <div><label>S.Y.</label><input type="text" id="sy" maxlength="20"></div>
+                            <div><label>Level</label><input type="text" id="sl" maxlength="50" placeholder="Primary / Secondary / College"></div>
                             <button type="button" class="btn-yellow" onclick="addB('eduB','education',['sn','sa','sy','sl'])">Add</button>
                         </div>
                         <div class="data-box" id="eduB"></div>
                     </div>
                     <div id="r" class="tab-content">
                         <div class="form-grid">
-                            <div><label>Name</label><input type="text" id="rn"></div>
-                            <div><label>Occ.</label><input type="text" id="ro"></div>
-                            <div><label>Addr.</label><input type="text" id="ra"></div>
-                            <div><label>Cont.</label><input type="text" id="rc"></div>
+                            <div><label>Name</label><input type="text" id="rn" maxlength="100"></div>
+                            <div><label>Occ.</label><input type="text" id="ro" maxlength="100"></div>
+                            <div><label>Addr.</label><input type="text" id="ra" maxlength="255"></div>
+                            <div><label>Cont.</label><input type="text" id="rc" maxlength="20"></div>
                             <button type="button" class="btn-yellow" onclick="addB('rB','reference',['rn','ro','ra','rc'])">Add</button>
                         </div>
                         <div class="data-box" id="rB"></div>
                     </div>
                     <div id="pos" class="tab-content">
+                        <p style="color:#555;font-size:13px">These fields are saved with the employee record; no separate “Add” step is needed.</p>
                         <div class="form-grid">
-                            <div><label>Dept</label><select name="dept" id="pd" required><?php mysqli_data_seek($deps, 0); while($d=mysqli_fetch_assoc($deps)) echo "<option value='".$d['id']."'>".$d['name']."</option>"; ?></select></div>
-                            <div><label>Pos</label><select name="pos" id="pp" required><?php mysqli_data_seek($pos_list, 0); while($p=mysqli_fetch_assoc($pos_list)) echo "<option value='".$p['id']."'>".$p['name']."</option>"; ?></select></div>
+                            <div><label>Dept</label><select name="dept" id="pd" required><option value="">-- Select --</option><?php foreach ($deps as $d) echo '<option value="' . h($d['id']) . '">' . h($d['name']) . '</option>'; ?></select></div>
+                            <div><label>Pos</label><select name="pos" id="pp" required><option value="">-- Select --</option><?php foreach ($pos_list as $p) echo '<option value="' . h($p['id']) . '">' . h($p['name']) . '</option>'; ?></select></div>
                             <div><label>Start</label><input type="date" name="s_date" id="ps" required></div>
                             <div><label>End</label><input type="date" name="e_date" id="pe" required></div>
-                            <div><label>Monthly</label><input type="text" name="m_pay" id="mp" required oninput="calculatePay()"></div>
+                            <div><label>Monthly</label><input type="text" name="m_pay" id="mp" required inputmode="decimal" oninput="calculatePay()"></div>
                             <div><label>Daily</label><input type="text" name="d_pay" id="dp" readonly></div>
                             <div><label>Hourly</label><input type="text" name="h_pay" id="hp" readonly></div>
-                            <button type="button" class="btn-yellow" onclick="addB('pB','position',['pd','pp','ps','pe','mp','dp','hp'])">Add</button>
                         </div>
-                        <div class="data-box" id="pB"></div>
                     </div>
                     <div style="padding:20px; text-align:right; gap:10px; display:flex; justify-content:flex-end;" class="no-print">
-                        <button type="button" id="editBtn" class="tool-btn" style="display:none; background-color:#FFA500; color:white;" onclick="enableEditMode()">✏️ EDIT</button>
+                        <button type="button" id="editBtn" class="tool-btn" style="display:none; background-color:#FFA500; color:white;" onclick="editMode()">✏️ EDITING — NEW</button>
                         <button type="submit" name="save_employee" id="saveBtn" class="tool-btn" style="background-color:#28a745; color:white; opacity:0.5; cursor:not-allowed;" disabled>💾 SAVE</button>
                     </div>
                 </form>
             </div>
         </div>
     </div>
-    <div id="pM" class="modal"><div class="modal-content" style="width:400px; text-align:center;"><h3>Print Preview</h3><button class="btn-yellow" onclick="window.print()">PROCEED</button> <button type="button" onclick="closeM('pM')">CLOSE</button></div></div>
-    <div id="vM" class="modal"><div class="modal-content"><h3>Employee Records</h3><input type="text" placeholder="Search..." onkeyup="sE(this.value)"><table id="eT"><thead><tr><th>Photo</th><th>ID</th><th>Name</th><th>Dept</th><th>Pos</th></tr></thead><tbody><?php mysqli_data_seek($all_emps,0); while($r=mysqli_fetch_assoc($all_emps)){ ?><tr style="cursor:pointer;" onclick="loadEmployeeData(<?php echo $r['id']; ?>)"><td><img src="images/<?php echo $r['photo']; ?>" width="40" height="40" style="border-radius:50%"></td><td><?php echo $r['emp_no']; ?></td><td><?php echo $r['fname']." ".$r['lname']; ?></td><td><?php echo $r['dept']; ?></td><td><?php echo $r['pos']; ?></td></tr><?php } ?></tbody></table><br><button type="button" onclick="closeM('vM')">Close</button></div></div>
+    <div id="pM" class="modal"><div class="modal-content" style="width:400px; text-align:center;"><h3>Print Preview</h3><button type="button" class="btn-yellow" onclick="window.print()">PROCEED</button> <button type="button" onclick="closeM('pM')">CLOSE</button></div></div>
+    <div id="vM" class="modal"><div class="modal-content wide"><span class="close-btn" onclick="closeM('vM')">&times;</span><h3>Employee Records</h3><div class="records-wrap"><input type="text" placeholder="Search..." onkeyup="sE(this.value)"><table id="eT"><thead><tr><th>Photo</th><th>ID</th><th>Name</th><th>Dept</th><th>Pos</th></tr></thead><tbody>
+        <?php if (!$all_emps) { echo '<tr><td colspan="5" style="text-align:center">No employees yet.</td></tr>'; } ?>
+        <?php foreach ($all_emps as $r) { ?>
+            <tr style="cursor:pointer;" onclick="loadEmployeeData(<?php echo (int)$r['id']; ?>)">
+                <td><img src="images/<?php echo h($r['photo']); ?>" width="40" height="40" style="border-radius:50%" alt=""></td>
+                <td><?php echo h($r['emp_no']); ?></td>
+                <td><?php echo h($r['fname'] . ' ' . $r['lname']); ?></td>
+                <td><?php echo h($r['dept']); ?></td>
+                <td><?php echo h($r['pos']); ?></td>
+            </tr>
+        <?php } ?>
+    </tbody></table></div><br><button type="button" onclick="closeM('vM')">Close</button></div></div>
     <script>
-        // Get form and buttons
         const form = document.getElementById('empForm');
         const saveBtn = document.getElementById('saveBtn');
         const editBtn = document.getElementById('editBtn');
         const empIdInput = document.getElementById('empId');
-        let itemCounter = 0;
-        
-        // Function to reset form and hide edit button
-        function resetForm() {
+        const subInput = document.getElementById('subRecords');
+        const passInput = document.getElementById('pass');
+        const passHint = document.getElementById('passHint');
+        let uid = 0;
+        let items = [];
+
+        const fieldMap = {
+            emergency: ['en','er','ea','ec'],
+            dependent: ['dn','db','dr'],
+            education: ['sn','sa','sy','sl'],
+            reference: ['rn','ro','ra','rc']
+        };
+        const boxMap = { emergency:'eB', dependent:'dB', education:'eduB', reference:'rB' };
+
+        function syncSub(){
+            const grouped = {emergency:[], dependent:[], education:[], reference:[]};
+            items.forEach(i => { if (grouped[i.type]) grouped[i.type].push(i.values); });
+            subInput.value = JSON.stringify(grouped);
+        }
+        function renderItem(it){
+            const box = document.getElementById(it.boxId);
+            const div = document.createElement('div');
+            div.id = 'item_' + it.uid;
+            div.style.cssText = 'padding:8px;border-bottom:1px solid #eee;display:flex;justify-content:space-between;align-items:center';
+            const content = document.createElement('span');
+            content.textContent = '• ' + it.values.filter(v => v !== '').join(' | ');
+            const actions = document.createElement('div');
+            actions.style.cssText = 'display:flex;gap:5px';
+            const edit = document.createElement('button');
+            edit.type = 'button'; edit.textContent = '✏️';
+            edit.style.cssText = 'padding:2px 6px;cursor:pointer;border:none;background:#FFA500;color:white;border-radius:3px';
+            edit.onclick = () => editItem(it.uid);
+            const del = document.createElement('button');
+            del.type = 'button'; del.textContent = '🗑️';
+            del.style.cssText = 'padding:2px 6px;cursor:pointer;border:none;background:#dc3545;color:white;border-radius:3px';
+            del.onclick = () => deleteItem(it.uid);
+            actions.append(edit, del); div.append(content, actions); box.appendChild(div);
+        }
+        function createDataItem(boxId, type, values){
+            const it = {uid: ++uid, boxId, type, values: values.slice()};
+            items.push(it); renderItem(it); syncSub();
+        }
+        function deleteItem(u){
+            items = items.filter(i => i.uid !== u);
+            const el = document.getElementById('item_' + u); if (el) el.remove();
+            syncSub();
+        }
+        function editItem(u){
+            const it = items.find(i => i.uid === u); if (!it) return;
+            (fieldMap[it.type] || []).forEach((id, idx) => {
+                const el = document.getElementById(id); if (el) el.value = it.values[idx] || '';
+            });
+            deleteItem(u);
+        }
+        function addB(boxId, type, fieldIds){
+            const values = fieldIds.map(id => {
+                const el = document.getElementById(id);
+                const v = el.value;
+                el.value = '';
+                return v || '';
+            });
+            if (values.some(v => v !== '')) createDataItem(boxId, type, values);
+        }
+        function resetForm(){
             form.reset();
             empIdInput.value = '';
             editBtn.style.display = 'none';
             document.getElementById('imgP').src = 'images/default.png';
-            ['eB', 'dB', 'eduB', 'rB'].forEach(id => document.getElementById(id).innerHTML = '');
+            items = []; subInput.value = '[]';
+            ['eB','dB','eduB','rB'].forEach(id => document.getElementById(id).innerHTML = '');
+            passHint.textContent = 'Required for a new employee. Leave blank to keep the current password.';
             validateForm();
         }
-        
-        // Function to validate all required fields
-        function validateForm() {
-            let isValid = true;
-            const requiredFields = form.querySelectorAll('[required]');
-            requiredFields.forEach(field => {
-                if (!field.value || field.value.trim() === '') {
-                    isValid = false;
-                }
-            });
-            saveBtn.disabled = !isValid;
-            saveBtn.style.opacity = isValid ? '1' : '0.5';
-            saveBtn.style.cursor = isValid ? 'pointer' : 'not-allowed';
+        function editMode(){
+            // The form is already bound to the loaded employee; this button just confirms that state.
+            alert('You are editing the selected employee. Save to apply changes, or click New to add someone else.');
         }
-        
-        // Add event listeners to all input and select fields
-        const allInputs = form.querySelectorAll('input, select');
-        allInputs.forEach(input => {
-            input.addEventListener('change', validateForm);
-            input.addEventListener('input', validateForm);
+        function validateForm(){
+            let ok = true;
+            form.querySelectorAll('[required]').forEach(f => { if (!f.value || !f.value.trim()) ok = false; });
+            if (!empIdInput.value && !passInput.value) ok = false;
+            saveBtn.disabled = !ok;
+            saveBtn.style.opacity = ok ? '1' : '0.5';
+            saveBtn.style.cursor = ok ? 'pointer' : 'not-allowed';
+        }
+        form.querySelectorAll('input, select').forEach(el => {
+            el.addEventListener('change', validateForm);
+            el.addEventListener('input', validateForm);
         });
-        
-        // Initial validation on page load
         window.addEventListener('load', validateForm);
-        
-        // Function to create data item with edit/delete buttons
-        function createDataItem(boxId, type, values) {
-            let box = document.getElementById(boxId);
-            let itemId = 'item_' + itemCounter++;
-            let div = document.createElement('div');
-            div.id = itemId;
-            div.style.padding = '8px';
-            div.style.borderBottom = '1px solid #eee';
-            div.style.display = 'flex';
-            div.style.justifyContent = 'space-between';
-            div.style.alignItems = 'center';
-            
-            let content = document.createElement('span');
-            content.innerHTML = "• " + values.filter(x => x).join(" | ");
-            
-            let actions = document.createElement('div');
-            actions.style.display = 'flex';
-            actions.style.gap = '5px';
-            
-            let editBtn = document.createElement('button');
-            editBtn.type = 'button';
-            editBtn.innerHTML = '✏️';
-            editBtn.style.padding = '2px 6px';
-            editBtn.style.cursor = 'pointer';
-            editBtn.style.border = 'none';
-            editBtn.style.background = '#FFA500';
-            editBtn.style.color = 'white';
-            editBtn.style.borderRadius = '3px';
-            editBtn.onclick = () => editItem(itemId, type, boxId);
-            
-            let deleteBtn = document.createElement('button');
-            deleteBtn.type = 'button';
-            deleteBtn.innerHTML = '🗑️';
-            deleteBtn.style.padding = '2px 6px';
-            deleteBtn.style.cursor = 'pointer';
-            deleteBtn.style.border = 'none';
-            deleteBtn.style.background = '#dc3545';
-            deleteBtn.style.color = 'white';
-            deleteBtn.style.borderRadius = '3px';
-            deleteBtn.onclick = () => deleteItem(itemId);
-            
-            actions.appendChild(editBtn);
-            actions.appendChild(deleteBtn);
-            
-            div.appendChild(content);
-            div.appendChild(actions);
-            div.dataset.type = type;
-            div.dataset.values = JSON.stringify(values);
-            box.appendChild(div);
-        }
-        
-        // Function to edit an item
-        function editItem(itemId, type, boxId) {
-            let item = document.getElementById(itemId);
-            let values = JSON.parse(item.dataset.values);
-            
-            let fieldIds = [];
-            if (type === 'emergency') fieldIds = ['en', 'er', 'ea', 'ec'];
-            else if (type === 'dependent') fieldIds = ['dn', 'db', 'dr'];
-            else if (type === 'education') fieldIds = ['sn', 'sa', 'sy', 'sl'];
-            else if (type === 'reference') fieldIds = ['rn', 'ro', 'ra', 'rc'];
-            
-            fieldIds.forEach((id, idx) => {
-                document.getElementById(id).value = values[idx] || '';
-            });
-            
-            deleteItem(itemId);
-        }
-        
-        // Function to delete an item
-        function deleteItem(itemId) {
-            document.getElementById(itemId).remove();
-        }
-        
-        // Function to enable edit mode
-        function enableEditMode() {
-            alert('Edit mode enabled. You can modify any field and save changes.');
-        }
-        
-        // Function to load complete employee data from server
-        function loadEmployeeData(empId) {
-            fetch('fetch_employee.php?id=' + empId)
-                .then(response => response.json())
+
+        function loadEmployeeData(empId){
+            fetch('fetch_employee.php?id=' + encodeURIComponent(empId))
+                .then(r => r.json())
                 .then(data => {
-                    if (data.success) {
-                        const emp = data.employee;
-                        empIdInput.value = empId;
-                        
-                        // Fill personal info
-                        document.querySelector('input[name="emp_no"]').value = emp.emp_no || '';
-                        document.querySelector('input[name="pass"]').value = emp.portal_password || '';
-                        document.querySelector('input[name="lname"]').value = emp.lname || '';
-                        document.querySelector('input[name="fname"]').value = emp.fname || '';
-                        document.querySelector('input[name="mname"]').value = emp.mname || '';
-                        document.querySelector('select[name="gender"]').value = emp.gender || '';
-                        document.querySelector('input[name="email"]').value = emp.email || '';
-                        document.querySelector('input[name="status"]').value = emp.civil_status || '';
-                        document.querySelector('input[name="nat"]').value = emp.nationality || '';
-                        document.querySelector('input[name="rel"]').value = emp.religion || '';
-                        document.querySelector('input[name="bdate"]').value = emp.bdate || '';
-                        document.querySelector('input[name="p_addr"]').value = emp.perm_address || '';
-                        document.querySelector('input[name="curr_addr"]').value = emp.pres_address || '';
-                        document.querySelector('input[name="cont"]').value = emp.contact || '';
-                        document.querySelector('input[name="sss"]').value = emp.sss || '';
-                        document.querySelector('input[name="phil"]').value = emp.philhealth || '';
-                        document.querySelector('input[name="pag"]').value = emp.pagibig || '';
-                        document.querySelector('input[name="atm"]').value = emp.atm || '';
-                        document.querySelector('input[name="tin"]').value = emp.tin || '';
-                        
-                        // Fill position info
-                        document.querySelector('select[name="dept"]').value = emp.dept_id || '';
-                        document.querySelector('select[name="pos"]').value = emp.pos_id || '';
-                        document.querySelector('input[name="s_date"]').value = emp.start_date || '';
-                        document.querySelector('input[name="e_date"]').value = emp.end_date || '';
-                        document.querySelector('input[name="m_pay"]').value = emp.monthly_pay || '';
-                        document.querySelector('input[name="d_pay"]').value = emp.daily_pay || '';
-                        document.querySelector('input[name="h_pay"]').value = emp.hourly_pay || '';
-                        
-                        // Set profile picture
-                        if (emp.photo && emp.photo !== 'default.png') {
-                            document.getElementById('imgP').src = 'images/' + emp.photo;
-                        } else {
-                            document.getElementById('imgP').src = 'images/default.png';
-                        }
-                        
-                        // Load emergency contacts with edit/delete buttons
-                        const eB = document.getElementById('eB');
-                        eB.innerHTML = '';
-                        if (data.emergency && data.emergency.length > 0) {
-                            data.emergency.forEach(e => {
-                                createDataItem('eB', 'emergency', [e.name, e.relation, e.address, e.contact]);
-                            });
-                        }
-                        
-                        // Load dependents with edit/delete buttons
-                        const dB = document.getElementById('dB');
-                        dB.innerHTML = '';
-                        if (data.dependents && data.dependents.length > 0) {
-                            data.dependents.forEach(d => {
-                                createDataItem('dB', 'dependent', [d.name, d.birthdate, d.relation]);
-                            });
-                        }
-                        
-                        // Load education with edit/delete buttons
-                        const eduB = document.getElementById('eduB');
-                        eduB.innerHTML = '';
-                        if (data.education && data.education.length > 0) {
-                            data.education.forEach(e => {
-                                createDataItem('eduB', 'education', [e.school_name, e.address, e.school_year, e.level]);
-                            });
-                        }
-                        
-                        // Load references with edit/delete buttons
-                        const rB = document.getElementById('rB');
-                        rB.innerHTML = '';
-                        if (data.references && data.references.length > 0) {
-                            data.references.forEach(r => {
-                                createDataItem('rB', 'reference', [r.name, r.occupation, r.address, r.contact]);
-                            });
-                        }
-                        
-                        // Show edit button when loading existing employee
-                        editBtn.style.display = 'inline-block';
-                        closeM('vM');
-                        validateForm();
-                    } else {
-                        alert('Error loading employee data');
-                    }
+                    if (!data.success) throw new Error(data.message || 'Error loading employee data');
+                    const emp = data.employee;
+                    empIdInput.value = empId;
+                    editBtn.style.display = 'inline-block';
+                    passInput.value = '';
+                    passHint.textContent = 'Leave blank to keep the current password.';
+                    [['emp_no',emp.emp_no],['lname',emp.lname],['fname',emp.fname],['mname',emp.mname],
+                     ['gender',emp.gender],['email',emp.email],['status',emp.civil_status],['nat',emp.nationality],
+                     ['rel',emp.religion],['bdate',emp.bdate],['p_addr',emp.perm_address],['curr_addr',emp.pres_address],
+                     ['cont',emp.contact],['sss',emp.sss],['phil',emp.philhealth],['pag',emp.pagibig],
+                     ['atm',emp.atm],['tin',emp.tin],['dept',emp.dept_id],['pos',emp.pos_id],
+                     ['s_date',emp.start_date],['e_date',emp.end_date],['m_pay',emp.monthly_pay],
+                     ['d_pay',emp.daily_pay],['h_pay',emp.hourly_pay]].forEach(([name,val]) => {
+                        const el = form.elements[name]; if (el) el.value = val == null ? '' : val;
+                    });
+                    document.getElementById('imgP').src = emp.photo && emp.photo !== 'default.png' ? 'images/' + encodeURIComponent(emp.photo) : 'images/default.png';
+
+                    items = [];
+                    ['eB','dB','eduB','rB'].forEach(id => document.getElementById(id).innerHTML = '');
+                    (data.emergency  || []).forEach(r => createDataItem('eB','emergency',[r.name,r.relation,r.address,r.contact]));
+                    (data.dependents || []).forEach(r => createDataItem('dB','dependent',[r.name,r.birthdate,r.relation]));
+                    (data.education  || []).forEach(r => createDataItem('eduB','education',[r.school_name,r.address,r.school_year,r.level]));
+                    (data.references || []).forEach(r => createDataItem('rB','reference',[r.name,r.occupation,r.address,r.contact]));
+                    closeM('vM'); validateForm();
                 })
-                .catch(error => {
-                    console.error('Error:', error);
-                    alert('Error loading employee data');
-                });
+                .catch(e => { console.error(e); alert(e.message || 'Error loading employee data'); });
         }
-        
-        function calculatePay() {
-            let monthly = parseFloat(document.getElementById('mp').value) || 0;
-            let daily = monthly / 22;
-            let hourly = daily / 8;
+        function calculatePay(){
+            const monthly = parseFloat(document.getElementById('mp').value) || 0;
+            const daily = monthly / 22;
+            const hourly = daily / 8;
             document.getElementById('dp').value = daily.toFixed(2);
             document.getElementById('hp').value = hourly.toFixed(2);
             validateForm();
         }
-        
         function openM(id){document.getElementById(id).style.display='flex';}
         function closeM(id){document.getElementById(id).style.display='none';}
-        function openT(e,t){let tc=document.querySelectorAll(".tab-content");tc.forEach(c=>c.style.display="none");let tb=document.querySelectorAll(".tab-btn");tb.forEach(b=>b.classList.remove("active"));document.getElementById(t).style.display="block";e.currentTarget.classList.add("active");}
-        function prev(i){if(i.files && i.files[0]){let r=new FileReader();r.onload=e=>document.getElementById('imgP').src=e.target.result;r.readAsDataURL(i.files[0]);}}
-        
-        function addB(boxId, type, fieldIds) {
-            let values = [];
-            fieldIds.forEach(id => {
-                let el = document.getElementById(id);
-                let val = el.tagName === "SELECT" ? el.options[el.selectedIndex].text : el.value;
-                if (val) values.push(val);
-                el.value = '';
-            });
-            if (values.length > 0) {
-                createDataItem(boxId, type, values);
-            }
+        function openT(e,t){
+            document.querySelectorAll('.tab-content').forEach(c => c.style.display='none');
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById(t).style.display='block'; e.currentTarget.classList.add('active');
         }
-        
-        function sE(v){let f=v.toLowerCase();let tr=document.querySelectorAll("#eT tbody tr");tr.forEach(r=>r.style.display=r.innerText.toLowerCase().includes(f)?"":"none");}
+        function prev(i){
+            if(i.files && i.files[0]){ const r=new FileReader(); r.onload=e=>document.getElementById('imgP').src=e.target.result; r.readAsDataURL(i.files[0]); }
+        }
+        function sE(v){
+            const f=v.toLowerCase();
+            document.querySelectorAll('#eT tbody tr').forEach(r=>r.style.display=r.innerText.toLowerCase().includes(f)?'':'none');
+        }
     </script>
 </body>
 </html>

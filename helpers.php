@@ -25,6 +25,28 @@ function require_login() {
 function h($v) { return htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8'); }
 function redirect($url) { header('Location: ' . $url); exit; }
 
+// Shared top-right icons: the human icon opens the admin profile, the door logs out.
+function nav_icons($current = '') {
+    $u = h($_SESSION['admin'] ?? '');
+    echo '<div class="nav-icons">'
+       . '<a href="profile.php" class="nav-icon-link' . ($current === 'profile' ? ' active' : '') . '" title="Admin profile: ' . $u . '" aria-label="Admin profile">👤</a>'
+       . '<a href="logout.php" class="nav-icon-link" style="color:red;" title="Log out" aria-label="Log out">🚪</a>'
+       . '</div>';
+}
+
+// ---- Password helpers (legacy plaintext rows are upgraded on successful login) ----
+function password_matches($plain, $stored) {
+    $stored = (string)$stored;
+    if ($stored === '') { return false; }
+    if (strpos($stored, '$2y$') === 0 || strpos($stored, '$argon2') === 0) {
+        return password_verify((string)$plain, $stored);
+    }
+    return hash_equals($stored, (string)$plain); // legacy plaintext fallback
+}
+function pw_needs_rehash($stored) {
+    return !preg_match('/^\$(2y|argon2)/', (string)$stored);
+}
+
 function csrf_token() {
     if (empty($_SESSION['csrf'])) { $_SESSION['csrf'] = bin2hex(random_bytes(32)); }
     return $_SESSION['csrf'];
@@ -130,7 +152,26 @@ function page_start($title, $heading) {
         .actions-bar { display: flex; gap: 10px; justify-content: center; margin-bottom: 15px; flex-wrap: wrap; }
         a.tool-btn { text-decoration: none; display: inline-block; }
         .modal-content.wide { width: 440px; max-height: 90vh; overflow-y: auto; }
-        @media print { .actions-bar { display: none !important; } }
+        .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 15px; margin-bottom: 20px; }
+        .kpi { background: #fff; border-left: 5px solid #FFA500; border-radius: 6px; padding: 14px 16px; box-shadow: 0 2px 6px rgba(0,0,0,.08); }
+        .kpi .v { font-size: 22px; font-weight: bold; color: #003366; }
+        .kpi .l { font-size: 12px; color: #666; text-transform: uppercase; }
+        .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 20px; }
+        .chart { background: #fff; border-radius: 6px; padding: 15px; box-shadow: 0 2px 6px rgba(0,0,0,.08); }
+        .chart-t { font-weight: bold; color: #003366; margin-bottom: 10px; }
+        .bar-row { display: flex; align-items: center; gap: 8px; margin: 6px 0; font-size: 13px; }
+        .bar-l { width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .bar-track { flex: 1; background: #eef2f7; border-radius: 4px; height: 16px; }
+        .bar-fill { background: #003366; height: 16px; border-radius: 4px; min-width: 2px; }
+        .bar-v { width: 110px; text-align: right; }
+        .filters { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 15px; }
+        .filters label { display: block; font-size: 13px; }
+        .report-links { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin: 20px 0; }
+        .report-links a { background: #003366; color: #fff; padding: 14px; border-radius: 6px; text-decoration: none; text-align: center; font-weight: bold; }
+        .report-links a:hover { background: #FFA500; }
+        .payslip { border: 1px solid #333; padding: 16px; margin-bottom: 18px; background: #fff; page-break-inside: avoid; }
+        .payslip table { width: 100%; }
+        @media print { .actions-bar, .filters, .report-links { display: none !important; } }
     </style>
 </head>
 <body>
@@ -138,13 +179,12 @@ function page_start($title, $heading) {
     <div class="main-content">
         <div class="top-bar">
             <strong><?php echo h(strtoupper($title)); ?></strong>
-            <div class="nav-icons">
-                <a href="#" class="nav-icon-link">👤</a>
-                <a href="logout.php" class="nav-icon-link" style="color:red;">🚪</a>
-            </div>
+            <?php nav_icons(); ?>
         </div>
         <div class="container">
-            <h2 style="text-align:center; color:#003366;"><?php echo h(strtoupper($heading)); ?></h2>
+            <?php if ($heading !== $title) { ?>
+                <h2 style="text-align:center; color:#003366;"><?php echo h(strtoupper($heading)); ?></h2>
+            <?php } ?>
             <?php flash_show(); ?>
 <?php
 }
@@ -184,14 +224,15 @@ function page_end() {
         var l = document.querySelector('[data-len="'+id+'"]');
         var q = s ? s.value.toLowerCase() : '';
         var len = l ? parseInt(l.value,10) : 1000000;
-        var shown = 0, total = 0;
+        var shown = 0, total = 0, first = 0, index = 0;
         t.querySelectorAll('tbody tr:not(.empty-row)').forEach(function(r){
+            index++;
             var match = r.innerText.toLowerCase().indexOf(q) > -1;
             if (match) total++;
-            if (match && shown < len) { r.style.display = ''; shown++; } else { r.style.display = 'none'; }
+            if (match && shown < len) { if (!shown) first = index; r.style.display = ''; shown++; } else { r.style.display = 'none'; }
         });
         var info = document.querySelector('[data-info="'+id+'"]');
-        if (info) info.textContent = 'Showing ' + (total ? 1 : 0) + ' to ' + shown + ' of ' + total + ' entries';
+        if (info) info.textContent = total ? ('Showing ' + first + ' to ' + (first + shown - 1) + ' of ' + total + ' entries') : 'No entries';
     }
     document.querySelectorAll('table.dt').forEach(function(t){
         var id = t.id;
@@ -203,6 +244,80 @@ function page_end() {
 </body>
 </html>
 <?php
+}
+
+// ---- Reports helpers ----
+function dept_map($conn) {
+    $m = [];
+    foreach (db_all($conn, "SELECT id, name FROM departments") as $d) { $m[(int)$d['id']] = $d['name']; }
+    return $m;
+}
+// Computed rows for several periods; each row gets a 'period' entry. Open periods are previews.
+function payroll_rows($conn, $periods) {
+    $out = [];
+    foreach ($periods as $p) {
+        foreach (compute_payroll($conn, (int)$p['id'], $p['status'] === 'Closed') as $r) { $r['period'] = $p; $out[] = $r; }
+    }
+    return $out;
+}
+// Pure HTML/CSS bar chart (no internet / external library needed). $items = [label => number].
+function bar_chart($title, $items, $prefix = '₱', $decimals = 2) {
+    echo '<div class="chart"><div class="chart-t">' . h($title) . '</div>';
+    if (!$items) { echo '<div style="color:#777;padding:10px">No data yet.</div></div>'; return; }
+    $max = max(array_map('floatval', array_values($items)));
+    foreach ($items as $label => $val) {
+        $pct = $max > 0 ? round(((float)$val) / $max * 100, 1) : 0;
+        echo '<div class="bar-row"><div class="bar-l" title="' . h($label) . '">' . h($label) . '</div>'
+           . '<div class="bar-track"><div class="bar-fill" style="width:' . $pct . '%"></div></div>'
+           . '<div class="bar-v">' . h($prefix . number_format((float)$val, $decimals)) . '</div></div>';
+    }
+    echo '</div>';
+}
+// Sends a CSV file and stops. Formula-like text is prefixed, but ordinary negative numbers stay numeric.
+function csv_download($filename, $header, $rows) {
+    header('Content-Type: text/csv; charset=UTF-8');
+    header('Content-Disposition: attachment; filename="' . preg_replace('/[^A-Za-z0-9_.-]/', '_', $filename) . '"');
+    echo "\xEF\xBB\xBF";
+    $out = fopen('php://output', 'w');
+    $safe = function ($v) {
+        if (!is_string($v) || $v === '') { return $v; }
+        if (preg_match('/^-?\d{1,12}(\.\d{1,2})?$/', $v)) { return $v; } // keep real numbers numeric
+        return (strpos("=+-@\t\r", $v[0]) !== false) ? "'" . $v : $v;
+    };
+    fputcsv($out, $header, ',', '"', '\\');
+    foreach ($rows as $r) { fputcsv($out, array_map($safe, $r), ',', '"', '\\'); }
+    fclose($out);
+    exit;
+}
+
+// Preview loan deductions for an Open period. Open periods are processed in pay-date order and
+// share the same loan balance, so two open periods cannot each show the full deduction.
+function open_loan_preview_map($conn, $period_id) {
+    $opens = db_all($conn, "SELECT id FROM payroll_periods WHERE status = 'Open' ORDER BY pay_date, id");
+    $loans = db_all($conn, "SELECT id, emp_id, deduction_per_payroll, balance FROM employee_loans WHERE balance > 0 ORDER BY id");
+    $remaining = [];
+    foreach ($loans as $l) {
+        $remaining[(int)$l['id']] = ['emp' => (int)$l['emp_id'], 'ded' => (float)$l['deduction_per_payroll'], 'bal' => (float)$l['balance']];
+    }
+    $map = [];
+    foreach ($opens as $p) {
+        $pid = (int)$p['id'];
+        $allowed = [];
+        foreach (db_all($conn, "SELECT DISTINCT emp_id FROM attendance WHERE period_id = ?", 'i', [$pid]) as $a) {
+            $allowed[(int)$a['emp_id']] = true;
+        }
+        foreach ($remaining as &$l) {
+            if ($l['bal'] <= 0 || !isset($allowed[$l['emp']])) { continue; }
+            $pay = round(min($l['ded'], $l['bal']), 2);
+            if ($pay <= 0) { continue; }
+            $l['bal'] = round($l['bal'] - $pay, 2);
+            if ($pid === (int)$period_id) {
+                $map[$l['emp']] = ($map[$l['emp']] ?? 0) + $pay;
+            }
+        }
+        unset($l);
+    }
+    return $map;
 }
 
 // ---- Payroll computation (shared by payroll_view.php) ----
@@ -218,7 +333,7 @@ function page_end() {
 // for a Closed period it is what was actually posted in loan_payments.
 function compute_payroll($conn, $period_id, $closed) {
     $att = db_all($conn,
-        "SELECT a.*, e.emp_no, e.lname, e.fname, e.mname, e.daily_pay, e.hourly_pay
+        "SELECT a.*, e.emp_no, e.lname, e.fname, e.mname, e.dept_id, e.daily_pay, e.hourly_pay
            FROM attendance a JOIN employees e ON e.id = a.emp_id
           WHERE a.period_id = ? ORDER BY e.lname, e.fname", 'i', [$period_id]);
 
@@ -230,9 +345,7 @@ function compute_payroll($conn, $period_id, $closed) {
             "SELECT l.emp_id, SUM(p.amount) s FROM loan_payments p JOIN employee_loans l ON l.id = p.loan_id
               WHERE p.period_id = ? GROUP BY l.emp_id", 'i', [$period_id]));
     } else {
-        $loan = $sum(db_all($conn,
-            "SELECT emp_id, SUM(LEAST(deduction_per_payroll, balance)) s FROM employee_loans
-              WHERE balance > 0 GROUP BY emp_id"));
+        $loan = open_loan_preview_map($conn, $period_id);
     }
 
     $out = [];
@@ -249,11 +362,11 @@ function compute_payroll($conn, $period_id, $closed) {
         $gross = round($basic + $ot + $oi, 2);
         $tded  = round($tard + $under + $od + $ln, 2);
         $out[] = [
-            'emp_no' => $a['emp_no'], 'name' => trim($a['lname'] . ', ' . $a['fname']),
+            'emp_id' => $eid, 'dept_id' => (int)$a['dept_id'], 'emp_no' => $a['emp_no'], 'name' => trim($a['lname'] . ', ' . $a['fname']),
             'daily_pay' => (float)$a['daily_pay'], 'days' => (float)$a['days_present'],
             'basic' => $basic, 'ot' => $ot, 'other_income' => $oi, 'gross' => $gross,
             'tardiness' => $tard, 'undertime' => $under, 'other_ded' => $od, 'loan' => $ln,
-            'total_ded' => $tded, 'net' => round($gross - $tded, 2),
+            'total_ded' => $tded, 'net' => max(0, round($gross - $tded, 2)),
         ];
     }
     return $out;
