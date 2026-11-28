@@ -51,6 +51,7 @@ class SupabaseMysqliCompat {
 
 class SupabaseStmtCompat {
     private $stmt;
+    private $params = [];
     public $affected_rows = 0;
 
     public function __construct($stmt) {
