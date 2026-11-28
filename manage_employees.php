@@ -55,29 +55,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_employee'])) {
         $passwordHash = password_hash($pass, PASSWORD_DEFAULT);
     }
 
-    // Photo: whitelist extension AND actual image type, sanitise the filename, check the move result.
+    // Photo: no type, extension or size restrictions. Save whatever file was chosen.
+    // Use images/ when writable; on serverless hosts where it is read-only, keep it in the DB.
     $photo = $emp_id > 0 ? $existing[0]['photo'] : 'default.png';
     if (isset($_FILES['photo']) && $_FILES['photo']['error'] === UPLOAD_ERR_OK) {
-        $allowed = ['jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png',
-                    'gif' => 'image/gif', 'webp' => 'image/webp'];
-        $orig = basename((string)$_FILES['photo']['name']);
-        $ext  = strtolower(pathinfo($orig, PATHINFO_EXTENSION));
-        $size = (int)($_FILES['photo']['size'] ?? 0);
-        $tmp  = (string)$_FILES['photo']['tmp_name'];
-        $info = @getimagesize($tmp);
-        if (!isset($allowed[$ext]) || !$info || empty($info['mime']) || $info['mime'] !== $allowed[$ext] || $size > 2097152) {
-            flash('err', 'Photo must be a real JPG, PNG, GIF or WEBP image under 2 MB.');
-            redirect('employees.php');
+        $tmp = (string)($_FILES['photo']['tmp_name']);
+        if ($tmp !== '' && (is_uploaded_file($tmp) || is_readable($tmp))) {
+            $orig = basename((string)($_FILES['photo']['name']));
+            if ($orig === '') { $orig = 'photo'; }
+            $safeName = time() . '_' . preg_replace('/[^A-Za-z0-9_.-]/', '_', $orig);
+            $dir = __DIR__ . '/images/';
+            if (!is_dir($dir)) { @mkdir($dir, 0755, true); }
+            if (@move_uploaded_file($tmp, $dir . $safeName)) {
+                $photo = $safeName;
+            } else {
+                db_exec($conn, "CREATE TABLE IF NOT EXISTS employee_photos (id SERIAL PRIMARY KEY, mime TEXT NOT NULL, data TEXT NOT NULL)");
+                $mime = (string)($_FILES['photo']['type'] ?? 'application/octet-stream');
+                $saved = db_all($conn, "INSERT INTO employee_photos (mime, data) VALUES (?, ?) RETURNING id", 'ss',
+                                [$mime, base64_encode((string)file_get_contents($tmp))]);
+                $newId = (int)($saved[0]['id'] ?? 0);
+                if ($newId > 0) { $photo = 'db:' . $newId; }
+            }
         }
-        $safeName = time() . '_' . preg_replace('/[^A-Za-z0-9_.-]/', '_', $orig);
-        if (!move_uploaded_file($tmp, __DIR__ . '/images/' . $safeName)) {
-            flash('err', 'Could not save the uploaded photo.');
-            redirect('employees.php');
-        }
-        $photo = $safeName;
-    } elseif (isset($_FILES['photo']) && $_FILES['photo']['error'] !== UPLOAD_ERR_NO_FILE) {
-        flash('err', 'Photo upload failed. Please try again.');
-        redirect('employees.php');
     }
 
     // Related records from the hidden JSON field.

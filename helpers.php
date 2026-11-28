@@ -59,6 +59,12 @@ function require_login() {
     if (!isset($_SESSION['admin'])) { header('Location: index.php'); exit; }
 }
 function h($v) { return htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8'); }
+function photo_url($photo) {
+    $photo = (string)$photo;
+    if ($photo === '' || $photo === 'default.png') { return 'images/default.png'; }
+    if (strpos($photo, 'db:') === 0) { return 'photo.php?ref=' . urlencode($photo); }
+    return 'images/' . rawurlencode($photo);
+}
 function redirect($url) { header('Location: ' . $url); exit; }
 
 // Shared top-right icons: the human icon opens the admin profile, the door logs out.

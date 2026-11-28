@@ -18,6 +18,7 @@ if (!$emps) {
 
 $employee = $emps[0];
 unset($employee['portal_password']); // never expose stored credentials
+$employee['photo_url'] = photo_url($employee['photo'] ?? 'default.png');
 
 $emergency   = db_all($conn, "SELECT name, relation, address, contact FROM employee_emergency WHERE emp_id = ? ORDER BY id", 'i', [$emp_id]);
 $dependents  = db_all($conn, "SELECT name, birthdate, relation FROM employee_dependents WHERE emp_id = ? ORDER BY id", 'i', [$emp_id]);

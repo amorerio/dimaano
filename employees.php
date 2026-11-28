@@ -50,9 +50,9 @@ $all_emps = db_all($conn,
                         <div class="personal-container">
                             <div class="profile-pic-area">
                                 <img src="images/default.png" id="imgP" class="profile-circle" alt="Photo">
-                                <input type="file" name="photo" id="phi" accept=".jpg,.jpeg,.png,.gif,.webp,image/jpeg,image/png,image/gif,image/webp" onchange="prev(this)" style="display:none;">
+                                <input type="file" name="photo" id="phi" onchange="prev(this)" style="display:none;">
                                 <button type="button" class="btn-yellow" onclick="document.getElementById('phi').click()">UPLOAD</button>
-                                <small style="display:block;color:#777">JPG, PNG, GIF or WEBP (max 2 MB)</small>
+                                <small style="display:block;color:#777">Any file is accepted as the photo.</small>
                             </div>
                             <div class="form-grid" style="flex:1;">
                                 <div><label>Emp No.</label><input type="text" name="emp_no" required></div>
@@ -143,7 +143,7 @@ $all_emps = db_all($conn,
         <?php if (!$all_emps) { echo '<tr><td colspan="5" style="text-align:center">No employees yet.</td></tr>'; } ?>
         <?php foreach ($all_emps as $r) { ?>
             <tr style="cursor:pointer;" onclick="loadEmployeeData(<?php echo (int)$r['id']; ?>)">
-                <td><img src="images/<?php echo h($r['photo']); ?>" width="40" height="40" style="border-radius:50%" alt=""></td>
+                <td><img src="<?php echo h(photo_url($r['photo'])); ?>" width="40" height="40" style="border-radius:50%" alt=""></td>
                 <td><?php echo h($r['emp_no']); ?></td>
                 <td><?php echo h($r['fname'] . ' ' . $r['lname']); ?></td>
                 <td><?php echo h($r['dept']); ?></td>
@@ -266,7 +266,7 @@ $all_emps = db_all($conn,
                      ['d_pay',emp.daily_pay],['h_pay',emp.hourly_pay]].forEach(([name,val]) => {
                         const el = form.elements[name]; if (el) el.value = val == null ? '' : val;
                     });
-                    document.getElementById('imgP').src = emp.photo && emp.photo !== 'default.png' ? 'images/' + encodeURIComponent(emp.photo) : 'images/default.png';
+                    document.getElementById('imgP').src = emp.photo_url || 'images/default.png';
 
                     items = [];
                     ['eB','dB','eduB','rB'].forEach(id => document.getElementById(id).innerHTML = '');
