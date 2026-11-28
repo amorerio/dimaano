@@ -11,12 +11,13 @@ set_exception_handler(function ($e) {
        . '<p><b>File:</b> ' . htmlspecialchars($e->getFile()) . ' on line ' . $e->getLine() . '</p>'
        . '<p><a href="dashboard.php">⬅ Back to dashboard</a></p></div>';
 });
+
 // Supabase PostgreSQL Connection Credentials
-$host     = 'aws-0-ap-northeast-2.pooler.supabase.com'; // Supabase Host
-$port     = '5432';                                      // Connection Pooler Port
-$dbname   = 'postgres';                                  // Default DB Name
-$user     = 'postgres.jofmkqfbrgxgxxssfhgm';              // Supabase User
-$password = 'Daniah27dimaano_';       // <-- PALITAN MO ITO NG PASSWORD NA GINAWA MO SA SUPABASE!
+$host     = 'aws-0-ap-northeast-2.pooler.supabase.com';
+$port     = '5432';
+$dbname   = 'postgres';
+$user     = 'postgres.jofmkqfbrgxgxxssfhgm';
+$password = 'Daniah27dimaano_';
 
 try {
     $dsn = "pgsql:host=$host;port=$port;dbname=$dbname;sslmode=require";
@@ -27,6 +28,14 @@ try {
     ]);
 } catch (PDOException $e) {
     die("Database Connection Error: " . $e->getMessage());
+}
+
+// Function to auto-convert MySQL LIMIT offset, count to PostgreSQL LIMIT count OFFSET offset
+function sanitize_pg_sql($sql) {
+    // Converts: LIMIT '0', '10' or LIMIT 0, 10 -> LIMIT 10 OFFSET 0
+    return preg_replace_callback('/LIMIT\s+[\'"]?(\d+)[\'"]?\s*,\s*[\'"]?(\d+)[\'"]?/i', function($m) {
+        return 'LIMIT ' . (int)$m[2] . ' OFFSET ' . (int)$m[1];
+    }, $sql);
 }
 
 // Global helper para sa mga legacy files
@@ -40,13 +49,22 @@ class SupabaseMysqliCompat {
     }
 
     public function set_charset($charset) {
-        // Handled automatically by PDO UTF-8
         return true;
     }
 
     public function prepare($sql) {
-        $sql = preg_replace('/LIMIT\s+[\'"]?(\d+)[\'"]?\s*,\s*[\'"]?(\d+)[\'"]?/i', 'LIMIT $2 OFFSET $1', $sql);
+        $sql = sanitize_pg_sql($sql);
         return new SupabaseStmtCompat($this->pdo->prepare($sql));
+    }
+
+    public function query($sql) {
+        $sql = sanitize_pg_sql($sql);
+        $stmt = $this->pdo->query($sql);
+        if ($stmt) {
+            $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+            return new SupabaseResultCompat($rows);
+        }
+        return false;
     }
 
     public function begin_transaction() {
@@ -72,7 +90,6 @@ class SupabaseStmtCompat {
     }
 
     public function bind_param($types, ...$params) {
-        // Sa PDO, handled na ito sa execute
         $this->params = $params;
     }
 
@@ -128,9 +145,7 @@ $conn = new SupabaseMysqliCompat($pdo);
 if (!function_exists('mysqli_query')) {
     function mysqli_query($conn, $sql) {
         try {
-            // Awtomatikong i-convert ang MySQL "LIMIT 0, 10" papuntang PostgreSQL "LIMIT 10 OFFSET 0"
-            $sql = preg_replace('/LIMIT\s+[\'"]?(\d+)[\'"]?\s*,\s*[\'"]?(\d+)[\'"]?/i', 'LIMIT $2 OFFSET $1', $sql);
-            
+            $sql = sanitize_pg_sql($sql);
             $stmt = $conn->pdo->query($sql);
             if ($stmt) {
                 $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
@@ -187,5 +202,4 @@ if (!defined('MYSQLI_REPORT_STRICT')) define('MYSQLI_REPORT_STRICT', 2);
 if (!class_exists('mysqli_sql_exception')) {
     class mysqli_sql_exception extends Exception {}
 }
-
 ?>
