@@ -165,4 +165,12 @@ if (!function_exists('mysqli_report')) {
         return true;
     }
 }
+
+if (!defined('MYSQLI_ASSOC')) define('MYSQLI_ASSOC', 1);
+if (!defined('MYSQLI_REPORT_ERROR')) define('MYSQLI_REPORT_ERROR', 1);
+if (!defined('MYSQLI_REPORT_STRICT')) define('MYSQLI_REPORT_STRICT', 2);
+if (!class_exists('mysqli_sql_exception')) {
+    class mysqli_sql_exception extends Exception {}
+}
+
 ?>

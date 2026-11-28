@@ -10,13 +10,12 @@ const OT_RATE = 1.25;
 
 // Show a friendly page instead of a raw PHP fatal error (no file paths / SQL shown to users).
 set_exception_handler(function ($e) {
-    error_log('[payroll] ' . $e->getMessage());
     http_response_code(500);
-    echo '<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Error</title></head>'
-       . '<body style="font-family:sans-serif;padding:40px"><h2>Something went wrong</h2>'
-       . '<p>The page could not be loaded. If you just added the new modules, make sure you ran '
-       . '<b>migrations/001_payroll_modules.sql</b> in phpMyAdmin. Details were written to the PHP error log.</p>'
-       . '<p><a href="dashboard.php">Back to dashboard</a></p></body></html>';
+    echo '<div style="font-family:sans-serif; padding:30px; background:#fff0f0; border-left:6px solid red; margin:20px;">'
+       . '<h2 style="color:red; margin-top:0;">Database/PHP Error Encountered:</h2>'
+       . '<p><b>Error Message:</b> ' . htmlspecialchars($e->getMessage()) . '</p>'
+       . '<p><b>File:</b> ' . htmlspecialchars($e->getFile()) . ' on line ' . $e->getLine() . '</p>'
+       . '<p><a href="dashboard.php">⬅ Back to dashboard</a></p></div>';
 });
 
 function require_login() {
