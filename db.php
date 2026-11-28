@@ -1,11 +1,167 @@
 <?php
-// Database connection. PAYROLL_DB can override the database name (useful for testing/staging).
-$dbName = getenv('PAYROLL_DB');
-$dbName = ($dbName === false || $dbName === '') ? 'payroll' : $dbName;
+// Supabase PostgreSQL Connection Credentials
+$host     = 'aws-0-ap-northeast-2.pooler.supabase.com'; // Supabase Host
+$port     = '6543';                                      // Connection Pooler Port
+$dbname   = 'postgres';                                  // Default DB Name
+$user     = 'postgres.jofmkqfbrgxgxssfhgm';              // Supabase User
+$password = 'Daniah27dimaano_';       // <-- PALITAN MO ITO NG PASSWORD NA GINAWA MO SA SUPABASE!
 
-$conn = mysqli_connect("localhost", "root", "", $dbName);
-
-if (!$conn) {
-    die("Connection failed: " . mysqli_connect_error());
+try {
+    $dsn = "pgsql:host=$host;port=$port;dbname=$dbname;sslmode=require";
+    $pdo = new PDO($dsn, $user, $password, [
+        PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
+        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+        PDO::ATTR_EMULATE_PREPARES   => false,
+    ]);
+} catch (PDOException $e) {
+    die("Database Connection Error: " . $e->getMessage());
 }
-mysqli_set_charset($conn, 'utf8mb4');
+
+// Global helper para sa mga legacy files
+class SupabaseMysqliCompat {
+    public $pdo;
+    public $affected_rows = 0;
+    public $insert_id = 0;
+
+    public function __construct($pdo) {
+        $this->pdo = $pdo;
+    }
+
+    public function set_charset($charset) {
+        // Handled automatically by PDO UTF-8
+        return true;
+    }
+
+    public function prepare($sql) {
+        return new SupabaseStmtCompat($this->pdo->prepare($sql));
+    }
+
+    public function begin_transaction() {
+        return $this->pdo->beginTransaction();
+    }
+
+    public function commit() {
+        return $this->pdo->commit();
+    }
+
+    public function rollback() {
+        return $this->pdo->rollBack();
+    }
+}
+
+class SupabaseStmtCompat {
+    private $stmt;
+    public $affected_rows = 0;
+
+    public function __construct($stmt) {
+        $this->stmt = $stmt;
+    }
+
+    public function bind_param($types, ...$params) {
+        // Sa PDO, handled na ito sa execute
+        $this->params = $params;
+    }
+
+    public function execute($params = null) {
+        $execParams = $params ?? ($this->params ?? []);
+        $res = $this->stmt->execute($execParams);
+        $this->affected_rows = $this->stmt->rowCount();
+        return $res;
+    }
+
+    public function get_result() {
+        $rows = $this->stmt->fetchAll(PDO::FETCH_ASSOC);
+        return new SupabaseResultCompat($rows);
+    }
+
+    public function close() {
+        return true;
+    }
+}
+
+class SupabaseResultCompat {
+    private $rows;
+    private $pos = 0;
+
+    public function __construct($rows) {
+        $this->rows = $rows ?: [];
+    }
+
+    public function fetch_all($mode = null) {
+        return $this->rows;
+    }
+
+    public function fetch_assoc() {
+        if ($this->pos < count($this->rows)) {
+            return $this->rows[$this->pos++];
+        }
+        return null;
+    }
+
+    public function num_rows() {
+        return count($this->rows);
+    }
+
+    public function data_seek($offset) {
+        $this->pos = $offset;
+    }
+}
+
+// Initialize $conn object para magamit sa lahat ng files
+$conn = new SupabaseMysqliCompat($pdo);
+
+// Functions compatibility for procedural mysqli_*
+if (!function_exists('mysqli_query')) {
+    function mysqli_query($conn, $sql) {
+        try {
+            $stmt = $conn->pdo->query($sql);
+            if ($stmt) {
+                $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+                return new SupabaseResultCompat($rows);
+            }
+            return false;
+        } catch (Exception $e) {
+            error_log($e->getMessage());
+            return false;
+        }
+    }
+}
+
+if (!function_exists('mysqli_fetch_assoc')) {
+    function mysqli_fetch_assoc($result) {
+        if ($result instanceof SupabaseResultCompat) {
+            return $result->fetch_assoc();
+        }
+        return null;
+    }
+}
+
+if (!function_exists('mysqli_num_rows')) {
+    function mysqli_num_rows($result) {
+        if ($result instanceof SupabaseResultCompat) {
+            return $result->num_rows();
+        }
+        return 0;
+    }
+}
+
+if (!function_exists('mysqli_data_seek')) {
+    function mysqli_data_seek($result, $offset) {
+        if ($result instanceof SupabaseResultCompat) {
+            $result->data_seek($offset);
+        }
+    }
+}
+
+if (!function_exists('mysqli_real_escape_string')) {
+    function mysqli_real_escape_string($conn, $string) {
+        return addslashes($string);
+    }
+}
+
+if (!function_exists('mysqli_report')) {
+    function mysqli_report($flags) {
+        return true;
+    }
+}
+?>
