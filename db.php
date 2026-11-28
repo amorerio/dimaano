@@ -1,9 +1,9 @@
 <?php
 // Supabase PostgreSQL Connection Credentials
-$host     = 'aws-0-ap-northeast-2.pooler.supabase.com'; // Supabase Host
-$port     = '6543';                                      // Connection Pooler Port
+$host     = 'db.jofmkqfbrgxgxssfhgm.supabase.co'; // Supabase Host
+$port     = '5432';                                      // Connection Pooler Port
 $dbname   = 'postgres';                                  // Default DB Name
-$user     = 'postgres.jofmkqfbrgxgxssfhgm';              // Supabase User
+$user     = 'postgres';              // Supabase User
 $password = 'Daniah27dimaano_';       // <-- PALITAN MO ITO NG PASSWORD NA GINAWA MO SA SUPABASE!
 
 try {
