@@ -5,7 +5,7 @@ require_login();
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
     $action = (string)($_POST['action'] ?? '');
-    $name   = trim((string)($_POST['dept_name'] ?? $_POST['pos_name'] ?? ''));
+    $name   = trim((string)($_POST['name'] ?? $_POST['dept_name'] ?? $_POST['pos_name'] ?? ''));
     $id     = parse_int_range($_POST['id'] ?? '', 1, 2147483647);
 
     try {
@@ -42,7 +42,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } else {
             flash('err', 'Invalid request.');
         }
-    } catch (mysqli_sql_exception $e) {
+    } catch (Throwable $e) {
         error_log('[payroll] ' . $e->getMessage());
         flash('err', 'Database error. Please try again.');
     }

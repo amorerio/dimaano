@@ -1,4 +1,10 @@
-<?php $__cur = basename($_SERVER['SCRIPT_NAME']); ?>
+<?php
+// On Vercel all requests go through api/index.php, so use the requested URL
+// instead of SCRIPT_NAME to work out which sidebar item is active.
+$__path = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH);
+$__cur = basename((string)$__path);
+if ($__cur === '' || $__cur === 'api' || $__cur === 'index.php') { $__cur = 'index.php'; }
+?>
 <style>
     .sidebar-menu details summary { padding: 15px 25px; color: #cbd5e0; font-size: 14px; font-weight: 500; cursor: pointer; list-style: none; }
     .sidebar-menu details summary::-webkit-details-marker { display: none; }

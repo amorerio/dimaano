@@ -54,7 +54,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 flash('ok', 'Loan deleted.');
             }
         }
-    } catch (mysqli_sql_exception $e) {
+    } catch (Throwable $e) {
         error_log('[payroll] ' . $e->getMessage());
         flash('err', 'Database error. Please try again.');
     }

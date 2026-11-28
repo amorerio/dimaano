@@ -51,8 +51,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             elseif (!period_is_open($conn, (int)$old[0]['period_id'])) { flash('err', 'Records of a closed payroll cannot be deleted.'); }
             else { db_exec($conn, "DELETE FROM attendance WHERE id = ?", 'i', [$id]); flash('ok', 'Attendance deleted.'); }
         }
-    } catch (mysqli_sql_exception $e) {
-        if ((int)$e->getCode() === 1062) { flash('err', 'Attendance for this employee is already recorded for that payroll. Edit the existing record instead.'); }
+    } catch (Throwable $e) {
+        if (is_duplicate_error($e)) { flash('err', 'Attendance for this employee is already recorded for that payroll. Edit the existing record instead.'); }
         else { error_log('[payroll] ' . $e->getMessage()); flash('err', 'Database error. Please try again.'); }
     }
     redirect('attendance.php');

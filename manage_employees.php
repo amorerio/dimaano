@@ -135,8 +135,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_employee'])) {
         } else {
             $cols = array_keys($fields); $vals = [];
             foreach ($fields as $v) { $vals[] = emp_sql_value($v, $types, $params); }
-            db_exec($conn, "INSERT INTO employees (" . implode(',', $cols) . ") VALUES (" . implode(',', $vals) . ")", $types, $params);
-            $emp_id = (int)$conn->insert_id;
+            $newRow = db_all($conn, "INSERT INTO employees (" . implode(',', $cols) . ") VALUES (" . implode(',', $vals) . ") RETURNING id", $types, $params);
+            $emp_id = (int)($newRow[0]['id'] ?? 0);
+            if ($emp_id <= 0) { throw new RuntimeException('Could not determine the new employee id.'); }
         }
 
         foreach ($childSpecs as $spec) {

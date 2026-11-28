@@ -85,6 +85,18 @@ function db_exec($conn, $sql, $types = '', $params = []) {
     return $n;
 }
 
+// Database errors have different codes on PostgreSQL and MySQL.
+function is_duplicate_error($e) {
+    $code = (string)$e->getCode();
+    if ($code === '23505' || $code === '1062') { return true; }
+    return ($e instanceof PDOException && isset($e->errorInfo[1]) && (int)$e->errorInfo[1] === 1062);
+}
+function is_foreign_key_error($e) {
+    $code = (string)$e->getCode();
+    if ($code === '23503' || $code === '1451') { return true; }
+    return ($e instanceof PDOException && isset($e->errorInfo[1]) && (int)$e->errorInfo[1] === 1451);
+}
+
 // ---- Validation ----
 function valid_date($s) {
     $d = DateTime::createFromFormat('!Y-m-d', (string)$s);

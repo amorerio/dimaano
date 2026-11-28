@@ -19,6 +19,11 @@ $dbname   = 'postgres';
 $user     = 'postgres.jofmkqfbrgxgxxssfhgm';
 $password = 'Daniah27dimaano_';
 
+if (!extension_loaded('pdo_pgsql')) {
+    die("Database Connection Error: the PDO PostgreSQL driver (pdo_pgsql) is not enabled. "
+      . "Enable php_pdo_pgsql in php.ini (XAMPP) or run the app in an environment that provides it.");
+}
+
 try {
     $dsn = "pgsql:host=$host;port=$port;dbname=$dbname;sslmode=require";
     $pdo = new PDO($dsn, $user, $password, [

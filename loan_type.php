@@ -24,9 +24,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             db_exec($conn, "DELETE FROM loan_types WHERE id = ?", 'i', [$id]);
             flash('ok', 'Loan type deleted.');
         }
-    } catch (mysqli_sql_exception $e) {
-        if ((int)$e->getCode() === 1062) { flash('err', 'That loan type already exists.'); }
-        elseif ((int)$e->getCode() === 1451) { flash('err', 'Cannot delete: this loan type is used by an employee loan.'); }
+    } catch (Throwable $e) {
+        if (is_duplicate_error($e)) { flash('err', 'That loan type already exists.'); }
+        elseif (is_foreign_key_error($e)) { flash('err', 'Cannot delete: this loan type is used by an employee loan.'); }
         else { error_log('[payroll] ' . $e->getMessage()); flash('err', 'Database error. Please try again.'); }
     }
     redirect('loan_type.php');

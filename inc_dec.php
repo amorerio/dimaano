@@ -54,7 +54,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             elseif (!period_is_open($conn, (int)$old[0]['period_id'])) { flash('err', 'Records of a closed payroll cannot be deleted.'); }
             else { db_exec($conn, "DELETE FROM $T WHERE id = ?", 'i', [$id]); flash('ok', "Other $L deleted."); }
         }
-    } catch (mysqli_sql_exception $e) {
+    } catch (Throwable $e) {
         error_log('[payroll] ' . $e->getMessage());
         flash('err', 'Database error. Please try again.');
     }

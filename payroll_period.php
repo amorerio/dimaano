@@ -40,9 +40,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 flash('ok', 'Payroll period deleted.');
             }
         }
-    } catch (mysqli_sql_exception $e) {
-        if ((int)$e->getCode() === 1062) { flash('err', 'A payroll with the same start and end date already exists.'); }
-        elseif ((int)$e->getCode() === 1451) { flash('err', 'Cannot delete: this payroll already has attendance, income or deduction records. Delete those first.'); }
+    } catch (Throwable $e) {
+        if (is_duplicate_error($e)) { flash('err', 'A payroll with the same start and end date already exists.'); }
+        elseif (is_foreign_key_error($e)) { flash('err', 'Cannot delete: this payroll already has attendance, income or deduction records. Delete those first.'); }
         else { error_log('[payroll] ' . $e->getMessage()); flash('err', 'Database error. Please try again.'); }
     }
     redirect('payroll_period.php');
