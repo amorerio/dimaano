@@ -1,4 +1,16 @@
 <?php
+// Error handling for debugging
+ini_set('display_errors', 1);
+error_reporting(E_ALL);
+
+set_exception_handler(function ($e) {
+    http_response_code(500);
+    echo '<div style="font-family:sans-serif; padding:30px; background:#fff0f0; border-left:6px solid red; margin:20px;">'
+       . '<h2 style="color:red; margin-top:0;">Database/PHP Error Encountered:</h2>'
+       . '<p><b>Error Message:</b> ' . htmlspecialchars($e->getMessage()) . '</p>'
+       . '<p><b>File:</b> ' . htmlspecialchars($e->getFile()) . ' on line ' . $e->getLine() . '</p>'
+       . '<p><a href="dashboard.php">⬅ Back to dashboard</a></p></div>';
+});
 // Supabase PostgreSQL Connection Credentials
 $host     = 'aws-0-ap-northeast-2.pooler.supabase.com'; // Supabase Host
 $port     = '5432';                                      // Connection Pooler Port

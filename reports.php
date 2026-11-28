@@ -40,16 +40,9 @@ foreach (db_all($conn, "SELECT t.name, SUM(l.balance) s FROM employee_loans l JO
 
 function top5($conn, $col, $label) {
     $out = [];
-    $sql = "SELECT e.id, e.lname, e.fname, SUM(a.$col) s
-              FROM attendance a
-              JOIN employees e ON e.id = a.emp_id
-              JOIN payroll_periods p ON p.id = a.period_id
-             WHERE p.status = 'Closed'
-             GROUP BY e.id, e.lname, e.fname HAVING s > 0 ORDER BY s DESC LIMIT 5";
-    // Include the employee id so two people with the same name are not merged into one bar.
-    foreach (db_all($conn, $sql) as $r) {
-        $out[trim($r['lname'] . ', ' . $r['fname']) . ' (#' . (int)$r['id'] . ')'] = (float)$r['s'];
-    }
+    $sql = "SELECT e.lname, e.fname, SUM(a.$col) s FROM attendance a JOIN employees e ON e.id = a.emp_id
+             GROUP BY e.id, e.lname, e.fname HAVING SUM(a.$col) > 0 ORDER BY s DESC LIMIT 5";
+    foreach (db_all($conn, $sql) as $r) { $out[trim($r['lname'] . ', ' . $r['fname'])] = (float)$r['s']; }
     return $out;
 }
 // $col is one of three fixed column names chosen in this file, never user input.
