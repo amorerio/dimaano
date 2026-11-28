@@ -1,6 +1,43 @@
 <?php
 // helpers.php  (NEW FILE) - shared code for loans, payroll, attendance, other income/deduction.
-if (session_status() === PHP_SESSION_NONE) { session_start(); }
+// Serverless-safe session: Vercel handles each request in its own instance, so
+// PHP's file-based session is not shared between requests. Keep this app's small
+// session payload (login, CSRF token, flash message) in a signed cookie instead.
+if (session_status() === PHP_SESSION_NONE) {
+    if (!headers_sent() && ob_get_level() === 0) { ob_start(); }
+
+    $__session_cookie = 'lcc_session';
+    $__session_secret = getenv('SESSION_SECRET') ?: 'lcc-payroll-session-key-2026-change-me';
+    $__session_ttl = 8 * 3600;
+
+    $__raw = $_COOKIE[$__session_cookie] ?? '';
+    $__parts = $__raw !== '' ? explode('.', $__raw, 2) : [];
+    $_SESSION = [];
+    if (count($__parts) === 2) {
+        $__sig = hash_hmac('sha256', $__parts[0], $__session_secret);
+        if (hash_equals($__sig, $__parts[1])) {
+            $__data = json_decode(base64_decode($__parts[0], true), true);
+            if (is_array($__data)) { $_SESSION = $__data; }
+        }
+    }
+    unset($__raw, $__parts, $__sig, $__data);
+
+    register_shutdown_function(function () use ($__session_cookie, $__session_secret, $__session_ttl) {
+        $__secure = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+            || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+        if (empty($_SESSION)) {
+            if (!headers_sent()) {
+                setcookie($__session_cookie, '', time() - 3600, '/', '', $__secure, true);
+            }
+            return;
+        }
+        $__payload = base64_encode(json_encode($_SESSION));
+        $__value = $__payload . '.' . hash_hmac('sha256', $__payload, $__session_secret);
+        if (!headers_sent()) {
+            setcookie($__session_cookie, $__value, time() + $__session_ttl, '/', '', $__secure, true);
+        }
+    });
+}
 require_once __DIR__ . '/db.php';
 mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
 $conn->set_charset('utf8mb4');

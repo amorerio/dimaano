@@ -14,8 +14,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 flash('err', 'Name is required (maximum 100 characters).');
             } else {
                 $table = $action === 'add_dept' ? 'departments' : 'positions';
-                db_exec($conn, "INSERT INTO $table (name) VALUES (?)", 's', [$name]);
-                flash('ok', 'Saved.');
+                // Prevent duplicate rows if Save is clicked more than once or the page is refreshed.
+                $dup = (int)db_all($conn, "SELECT COUNT(*) c FROM $table WHERE LOWER(name) = LOWER(?)", 's', [$name])[0]['c'];
+                if ($dup > 0) {
+                    flash('err', 'That name already exists.');
+                } else {
+                    db_exec($conn, "INSERT INTO $table (name) VALUES (?)", 's', [$name]);
+                    flash('ok', 'Saved.');
+                }
             }
         } elseif ($action === 'edit_dept' || $action === 'edit_pos') {
             if ($id === null || $name === '' || mb_strlen($name) > 100) {

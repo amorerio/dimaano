@@ -6,7 +6,7 @@ $username = (string)$_SESSION['admin'];
 $users = db_all($conn, "SELECT id, username, password FROM users WHERE username = ? LIMIT 1", 's', [$username]);
 if (!$users) {
     // Session no longer matches a user (e.g. account was removed) — force a fresh login.
-    session_destroy();
+    $_SESSION = [];
     redirect('index.php');
 }
 $user = $users[0];
