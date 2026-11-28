@@ -45,6 +45,7 @@ class SupabaseMysqliCompat {
     }
 
     public function prepare($sql) {
+        $sql = preg_replace('/LIMIT\s+[\'"]?(\d+)[\'"]?\s*,\s*[\'"]?(\d+)[\'"]?/i', 'LIMIT $2 OFFSET $1', $sql);
         return new SupabaseStmtCompat($this->pdo->prepare($sql));
     }
 
@@ -127,6 +128,9 @@ $conn = new SupabaseMysqliCompat($pdo);
 if (!function_exists('mysqli_query')) {
     function mysqli_query($conn, $sql) {
         try {
+            // Awtomatikong i-convert ang MySQL "LIMIT 0, 10" papuntang PostgreSQL "LIMIT 10 OFFSET 0"
+            $sql = preg_replace('/LIMIT\s+[\'"]?(\d+)[\'"]?\s*,\s*[\'"]?(\d+)[\'"]?/i', 'LIMIT $2 OFFSET $1', $sql);
+            
             $stmt = $conn->pdo->query($sql);
             if ($stmt) {
                 $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
@@ -134,8 +138,7 @@ if (!function_exists('mysqli_query')) {
             }
             return false;
         } catch (Exception $e) {
-            error_log($e->getMessage());
-            return false;
+            throw $e;
         }
     }
 }
