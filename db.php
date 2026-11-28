@@ -1,9 +1,9 @@
 <?php
 // Supabase PostgreSQL Connection Credentials
-$host     = 'db.jofmkqfbrgxgxssfhgm.supabase.co'; // Supabase Host
+$host     = 'aws-0-ap-northeast-2.pooler.supabase.com'; // Supabase Host
 $port     = '5432';                                      // Connection Pooler Port
 $dbname   = 'postgres';                                  // Default DB Name
-$user     = 'postgres';              // Supabase User
+$user     = 'postgres.jofmkqfbrgxgxxssfhgm';              // Supabase User
 $password = 'Daniah27dimaano_';       // <-- PALITAN MO ITO NG PASSWORD NA GINAWA MO SA SUPABASE!
 
 try {
@@ -11,7 +11,7 @@ try {
     $pdo = new PDO($dsn, $user, $password, [
         PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
         PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-        PDO::ATTR_EMULATE_PREPARES   => false,
+        PDO::ATTR_EMULATE_PREPARES   => true,
     ]);
 } catch (PDOException $e) {
     die("Database Connection Error: " . $e->getMessage());
